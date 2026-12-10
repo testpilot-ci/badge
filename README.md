@@ -8,14 +8,22 @@ Put the badge on a public GitHub repository you test with [Testpilot](https://te
 [![Testpilot](https://badge.testpilot.ci/OWNER/REPO/test.yml)](https://testpilot.ci)
 ```
 
-Use the name of your workflow file in place of `test.yml`. The dot is green when its last run passed, red when it failed, and yellow when there is no result.
+Use the name of your workflow file in place of `test.yml`. Only jobs that ran on Testpilot count.
+
+| Dot | Meaning |
+|---|---|
+| Green | They passed |
+| Yellow | They are running |
+| Red | One failed |
+| Gray | None ran on Testpilot |
 
 ## Develop
 
-The badge is one function with nothing to install, hosted on Netlify.
+There is nothing to install but Node 24.
 
 ```sh
 node --test
+GITHUB_TOKEN=... node server.js
 ```
 
 ## License
