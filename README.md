@@ -1,4 +1,4 @@
-# Testpilot badge
+# Testpilot badge and app
 
 [![Testpilot](https://badge.testpilot.ci/testpilot-ci/testpilot/test.yml)](https://testpilot.ci)
 
@@ -16,6 +16,10 @@ Use the name of your workflow file in place of `test.yml`. Only jobs that ran on
 | Yellow | They are running |
 | Red | One failed |
 | Gray | None ran on Testpilot |
+
+## The app
+
+The [Testpilot CI app](https://github.com/apps/testpilot-ci) adds a Testpilot row to the checks of your commits and pull requests. It runs from this repository too.
 
 ## Develop
 

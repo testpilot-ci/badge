@@ -1,7 +1,8 @@
-// Serves the badge at /OWNER/REPO/WORKFLOW.yml.
+// Serves the badge at /OWNER/REPO/WORKFLOW.yml, and hears from GitHub at /hook.
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { status, draw } from './badge.js';
+import { report, signed } from './app.js';
 
 // Only plain names are let through, because they go into a GitHub address.
 const name = '(?!\\.+/)[\\w.-]+';
@@ -9,10 +10,15 @@ const route = new RegExp(`^/(${name})/(${name})/([\\w.-]+\\.ya?ml)$`);
 
 // GITHUB_APP is the client ID and secret of an OAuth app, with a colon between.
 // It sees only public repositories, and raises how often GitHub may be asked.
-async function api(path) {
+const api = path => call('GET', path);
+
+async function call(method, path, token, body) {
   const app = process.env.GITHUB_APP;
+  const authorization = token ? 'Bearer ' + token : app && 'Basic ' + btoa(app);
   const answer = await fetch('https://api.github.com' + path, {
-    headers: { 'user-agent': 'testpilot-badge', ...(app && { authorization: 'Basic ' + btoa(app) }) },
+    method,
+    headers: { 'user-agent': 'testpilot-badge', ...(authorization && { authorization }) },
+    body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(5000),
   });
   if (!answer.ok) throw new Error(`GitHub answered ${answer.status} for ${path}. ${await answer.text()}`);
@@ -36,6 +42,7 @@ function look(path, owner, repo, workflow) {
 
 export const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0];
+  if (path === '/hook') return hook(request, response);
   const [, ...workflow] = path.match(route) ?? [];
   if (!workflow.length) return response.writeHead(302, { location: 'https://testpilot.ci/#badge' }).end();
 
@@ -48,5 +55,27 @@ export const server = createServer(async (request, response) => {
   }
   response.writeHead(200, headers).end(badge);
 });
+
+// hook hears of every job as it starts and ends.
+async function hook(request, response) {
+  const { APP_ID, APP_KEY, HOOK_SECRET } = process.env;
+  const done = code => response.writeHead(code).end();
+  if (request.method !== 'POST' || !HOOK_SECRET) return done(404);
+  try {
+    const parts = [];
+    let size = 0;
+    for await (const part of request) {
+      if ((size += part.length) > 1 << 20) return done(413);
+      parts.push(part);
+    }
+    const body = Buffer.concat(parts);
+    if (!signed(body, request.headers['x-hub-signature-256'], HOOK_SECRET)) return done(401);
+    if (request.headers['x-github-event'] === 'workflow_job') await report(call, JSON.parse(body), APP_ID, APP_KEY);
+    done(204);
+  } catch (err) {
+    console.error(err.message);
+    done(500);
+  }
+}
 
 if (import.meta.main) server.listen(process.env.PORT || 8080);

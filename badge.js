@@ -1,7 +1,7 @@
 // Works out which badge a workflow gets, and draws it.
 
 // Every runner Testpilot starts on GitHub has a name that begins this way.
-const ours = job => job.runner_name?.startsWith('testpilot-');
+export const ours = job => job.runner_name?.startsWith('testpilot-');
 
 const colors = { passing: '#3fb950', running: '#d29922', failing: '#f85149', disabled: '#6e7681' };
 
