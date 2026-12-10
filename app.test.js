@@ -28,7 +28,7 @@ function github() {
     await new Promise(setImmediate);
     if (path.endsWith('/access_tokens')) return { token: 't', expires_at: new Date(Date.now() + 3600e3).toISOString() };
     assert.equal(token, 't');
-    if (path.includes('/jobs?')) return { jobs: gh.jobs };
+    if (path.includes('/jobs?')) return { jobs: gh.jobs.map((job, id) => ({ id, ...job })) };
     if (method === 'GET') return { check_runs: [...gh.rows].reverse() };
     gh.did.push(method);
     if (method === 'POST') gh.rows.push({ id: gh.rows.length, ...body });
@@ -59,6 +59,13 @@ test('jobs that report together add one row', async () => {
   gh.jobs = [us(null, 'in_progress'), us(null, 'in_progress')];
   await Promise.all([gh.hear(us()), gh.hear(us()), gh.hear(us())]);
   assert.deepEqual(gh.did, ['POST']);
+});
+
+test('jobs that GitHub says have ended are not waited for', async () => {
+  const gh = github();
+  gh.jobs = [us(null, 'in_progress'), us(null, 'in_progress')];
+  await Promise.all([gh.hear({ id: 0, ...us() }), gh.hear({ id: 1, ...us('failure') })]);
+  assert.equal(gh.rows[0].output.title, 'Failed 1 of 2 jobs on Testpilot');
 });
 
 test('a failure does not hold up the next', async () => {
