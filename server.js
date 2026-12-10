@@ -7,15 +7,15 @@ import { status, draw } from './badge.js';
 const name = '(?!\\.+/)[\\w.-]+';
 const route = new RegExp(`^/(${name})/(${name})/([\\w.-]+\\.ya?ml)$`);
 
-// The token needs no permissions, so that only public repositories can be
-// seen. It raises how often GitHub may be asked.
+// GITHUB_APP is the client ID and secret of an OAuth app, with a colon between.
+// It sees only public repositories, and raises how often GitHub may be asked.
 async function api(path) {
-  const token = process.env.GITHUB_TOKEN;
+  const app = process.env.GITHUB_APP;
   const answer = await fetch('https://api.github.com' + path, {
-    headers: { 'user-agent': 'testpilot-badge', ...(token && { authorization: `Bearer ${token}` }) },
+    headers: { 'user-agent': 'testpilot-badge', ...(app && { authorization: 'Basic ' + btoa(app) }) },
     signal: AbortSignal.timeout(5000),
   });
-  if (!answer.ok) throw new Error(`GitHub answered ${answer.status} for ${path}`);
+  if (!answer.ok) throw new Error(`GitHub answered ${answer.status} for ${path}. ${await answer.text()}`);
   return answer.json();
 }
 

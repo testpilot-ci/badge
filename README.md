@@ -23,7 +23,7 @@ There is nothing to install but Node 24.
 
 ```sh
 node --test
-GITHUB_TOKEN=... node server.js
+GITHUB_APP=id:secret node server.js
 ```
 
 ## License
