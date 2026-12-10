@@ -43,22 +43,25 @@ export function judge(all) {
 }
 
 // The jobs of a workflow report in close together. Each workflow run is worked
-// on by one at a time, so that its row is not added twice.
+// on by one at a time, so that its row is not added twice. GitHub's list of
+// jobs can be a little behind, so the jobs it said have ended are kept.
 const busy = new Map();
 
 export async function report(call, event, id, key) {
   if (!ours(event.workflow_job)) return;
   const line = `${event.repository.full_name}/${event.workflow_job.run_id}`;
-  const turn = (busy.get(line) ?? Promise.resolve()).catch(() => {}).then(() => update(call, event, id, key));
-  busy.set(line, turn);
+  const run = busy.get(line) ?? { turn: Promise.resolve(), ended: [] };
+  busy.set(line, run);
+  if (event.workflow_job.status === 'completed') run.ended.push(event.workflow_job);
+  const turn = run.turn = run.turn.catch(() => {}).then(() => update(call, event, run.ended, id, key));
   try {
     await turn;
   } finally {
-    if (busy.get(line) === turn) busy.delete(line);
+    if (run.turn === turn) busy.delete(line);
   }
 }
 
-async function update(call, { repository, installation, workflow_job: job }, id, key) {
+async function update(call, { repository, installation, workflow_job: job }, ended, id, key) {
   const repo = `/repos/${repository.full_name}`;
   const auth = await token(call, installation.id, id, key);
 
@@ -68,7 +71,7 @@ async function update(call, { repository, installation, workflow_job: job }, id,
     jobs.push(...got.jobs);
     full = got.jobs.length === 100;
   }
-  const check = judge(jobs);
+  const check = judge(jobs.map(j => ended.find(e => e.id === j.id) ?? j));
   if (!check) return;
 
   const name = `testpilot / ${job.workflow_name}`;
