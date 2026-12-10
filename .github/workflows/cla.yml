@@ -1,0 +1,21 @@
+name: cla
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+jobs:
+  agreed:
+    # Branches in this repository come from people with write access. Pull
+    # requests from forks are the ones that need the agreement.
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the pull request agrees to the CLA
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if ! grep -qiE '^\s*-\s*\[x\]\s*I agree to the \[?Contributor License Agreement' <<<"$BODY"; then
+            echo "::error::Please tick the Contributor License Agreement box in the pull request description."
+            exit 1
+          fi
